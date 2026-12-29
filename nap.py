@@ -132,11 +132,12 @@ if st.session_state.role == "user":
 # ADMIN DASHBOARD
 # -------------------------------------------------------------
 elif st.session_state.role == "admin":
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "📜 Dispense History", 
         "➕ Register New User", 
         "💳 Update Balance", 
-        "👥 Users Directory & Edit"
+        "👥 Users Directory & Edit",
+        "💰 Vending Payments"
     ])
 
     # TAB 1: HISTORY
@@ -383,3 +384,37 @@ elif st.session_state.role == "admin":
                     st.warning("No user found with the provided details.")
             except Exception as err:
                 st.error(f"Database error: {err}")
+
+    # ---------------------------------------------------------
+    # TAB 5: VENDING PAYMENTS
+    # ---------------------------------------------------------
+    with tab5:
+        st.subheader("Vending Payment Logs")
+
+        if st.button("🔄 Refresh Payments"):
+            st.rerun()
+
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT id, DateTime, status FROM VendingPayment ORDER BY id DESC")
+            payments = cursor.fetchall()
+            cursor.close()
+            conn.close()
+
+            if payments:
+                df_pay = pd.DataFrame(payments)
+
+                # Optional status filter
+                unique_statuses = ["All"] + sorted(df_pay["status"].dropna().unique().tolist())
+                selected_status = st.selectbox("Filter by Status", unique_statuses)
+
+                if selected_status != "All":
+                    df_pay = df_pay[df_pay["status"] == selected_status]
+
+                st.dataframe(df_pay, use_container_width=True)
+                st.caption(f"Total payment records shown: {len(df_pay)}")
+            else:
+                st.info("No records found in `VendingPayment`.")
+        except Exception as err:
+            st.error(f"Database error: {err}")
