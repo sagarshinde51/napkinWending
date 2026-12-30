@@ -143,7 +143,7 @@ elif st.session_state.role == "admin":
         "👥 Users Directory & Edit",
         "💰 Vending Payments"
     ])
-# TAB 1: HISTORY (Sorted strictly by Date)
+# TAB 1: HISTORY (RFID + UPI History from VendingPayment)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
@@ -154,14 +154,20 @@ elif st.session_state.role == "admin":
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # 1. Fetch standard RFID dispense history
+            # 1. Fetch RFID dispense history from napkinHistory
             cursor.execute("SELECT id, DateTime, Name, RFIDNo, Mobile FROM napkinHistory ORDER BY id DESC")
             rfid_rows = cursor.fetchall()
             for r in rfid_rows:
                 r["Source"] = "RFID"
 
-            # 2. Fetch DISPENSED records from VendingPayment (Tab 5)
-            cursor.execute("SELECT * FROM VendingPayment WHERE UPPER(TRIM(status)) = 'DISPENSED' ORDER BY id DESC")
+            # 2. Fetch UPI history from VendingPayment (DISPENSED or UPI records)
+            cursor.execute("""
+                SELECT * FROM VendingPayment 
+                WHERE UPPER(TRIM(status)) = 'DISPENSED' 
+                   OR status LIKE '%@%' 
+                   OR status LIKE 'pay_%'
+                ORDER BY id DESC
+            """)
             vending_rows = cursor.fetchall()
 
             cursor.close()
@@ -170,14 +176,34 @@ elif st.session_state.role == "admin":
             combined_rows = list(rfid_rows)
 
             for v in vending_rows:
-                status_val = str(v.get("status", "")).strip()
-                pay_id = str(v.get("payment_id") or (status_val if status_val.startswith("pay_") else f"UPI-{v['id']}")).strip()
-                upi_id = str(v.get("upi_id") or v.get("vpa") or "").strip()
+                # Detect UPI ID (any column containing '@', or explicit upi_id/vpa column)
+                upi_id = ""
+                for col in ("upi_id", "vpa", "UPI", "mobile", "Mobile"):
+                    if v.get(col) and "@" in str(v[col]):
+                        upi_id = str(v[col]).strip()
+                        break
+                if not upi_id:
+                    for val in v.values():
+                        if isinstance(val, str) and "@" in val:
+                            upi_id = val.strip()
+                            break
 
-                if "@" in upi_id:
-                    display_name = upi_id.split("@")[0]
-                else:
-                    display_name = pay_id
+                # Detect Payment ID (explicit column or any value starting with 'pay_')
+                pay_id = ""
+                for col in ("payment_id", "pay_id", "razorpay_payment_id"):
+                    if v.get(col):
+                        pay_id = str(v[col]).strip()
+                        break
+                if not pay_id:
+                    for val in v.values():
+                        if isinstance(val, str) and val.strip().startswith("pay_"):
+                            pay_id = val.strip()
+                            break
+                if not pay_id:
+                    pay_id = f"UPI-{v['id']}"
+
+                # Name = part before '@' in UPI ID (e.g., 9665278681@ybl -> 9665278681), fallback to Payment ID
+                display_name = upi_id.split("@")[0] if "@" in upi_id else pay_id
 
                 combined_rows.append({
                     "id": v["id"],
@@ -191,7 +217,7 @@ elif st.session_state.role == "admin":
             if combined_rows:
                 df = pd.DataFrame(combined_rows)
 
-                # Parse DateTime and strip time so sorting is strictly by Date only
+                # Sort strictly by Date only (newest date first)
                 df["_sort_date"] = pd.to_datetime(
                     df["DateTime"],
                     format="mixed",
@@ -199,16 +225,18 @@ elif st.session_state.role == "admin":
                     errors="coerce"
                 ).dt.normalize()
 
-                # Sort by calendar date (newest first), keeping row insertion order within the same date
-                df = df.sort_values(by="_sort_date", ascending=False, kind="mergesort").drop(columns=["_sort_date"]).reset_index(drop=True)
+                df = (
+                    df.sort_values(by="_sort_date", ascending=False, kind="mergesort")
+                    .drop(columns=["_sort_date"])
+                    .reset_index(drop=True)
+                )
 
                 st.dataframe(df[["DateTime", "Name", "RFIDNo", "Mobile", "Source"]], use_container_width=True)
                 st.caption(f"Total entries: {len(df)} (RFID: {len(rfid_rows)} | Vending UPI: {len(vending_rows)})")
             else:
                 st.info("No history records found.")
         except Exception as err:
-            st.error(f"Database error: {err}")    
-
+            st.error(f"Database error: {err}")
     # TAB 2: REGISTER USER
     with tab2:
         st.subheader("Register New User")
