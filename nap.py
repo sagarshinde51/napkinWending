@@ -20,42 +20,42 @@ def get_db_connection():
     )
 
 @st.cache_data(ttl=3600, show_spinner=False)
-    def fetch_razorpay_details(payment_id: str) -> dict:
-        if not payment_id or not payment_id.startswith("pay_"):
-            return {}
-        try:
-            resp = requests.get(
-                "https://aeprojecthub.in/vending/fetch_payment.php",
-                params={"payment_id": payment_id},
-                timeout=10
-            )
-            if resp.status_code == 200:
-                return resp.json()
-        except Exception:
-            pass
+def fetch_razorpay_details(payment_id: str) -> dict:
+    if not payment_id or not payment_id.startswith("pay_"):
         return {}
+    try:
+        resp = requests.get(
+            "https://aeprojecthub.in/vending/fetch_payment.php",
+            params={"payment_id": payment_id},
+            timeout=10
+        )
+        if resp.status_code == 200:
+            return resp.json()
+    except Exception:
+        pass
+    return {}
 
-    def extract_upi_id(payload) -> str:
-        """Recursively find a UPI VPA (string containing '@') in the API JSON response."""
-        if isinstance(payload, dict):
-            # Prioritize standard Razorpay VPA / UPI keys first
-            for key in ("vpa", "upi_id", "upi", "payer_account", "virtual_payment_address"):
-                val = payload.get(key)
-                if isinstance(val, str) and "@" in val:
-                    return val.strip()
-            # Otherwise search nested dicts/lists
-            for val in payload.values():
-                found = extract_upi_id(val)
-                if found:
-                    return found
-        elif isinstance(payload, list):
-            for item in payload:
-                found = extract_upi_id(item)
-                if found:
-                    return found
-        elif isinstance(payload, str) and "@" in payload and " " not in payload.strip():
-            return payload.strip()
-        return ""
+def extract_upi_id(payload) -> str:
+    """Recursively find a UPI VPA (string containing '@') in the API JSON response."""
+    if isinstance(payload, dict):
+        # Prioritize standard Razorpay VPA / UPI keys first
+        for key in ("vpa", "upi_id", "upi", "payer_account", "virtual_payment_address"):
+            val = payload.get(key)
+            if isinstance(val, str) and "@" in val:
+                return val.strip()
+        # Otherwise search nested dicts/lists
+        for val in payload.values():
+            found = extract_upi_id(val)
+            if found:
+                return found
+    elif isinstance(payload, list):
+        for item in payload:
+            found = extract_upi_id(item)
+            if found:
+                return found
+    elif isinstance(payload, str) and "@" in payload and " " not in payload.strip():
+        return payload.strip()
+    return ""
 # Session State for Authentication
 if "role" not in st.session_state:
     st.session_state.role = None  # 'admin' or 'user'
