@@ -5,59 +5,82 @@
     --primary-hover: #be123c;
     --secondary: #0d9488;
     --bg-gradient: linear-gradient(135deg, #fff1f2 0%, #f8fafc 50%, #f0fdfa 100%);
-    --card-bg: rgba(255, 255, 255, 0.92);
+    --card-bg: #ffffff;
     --text-main: #0f172a;
-    --text-muted: #64748b;
+    --text-muted: #475569;
     --border-color: #e2e8f0;
-    --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
-    --shadow-md: 0 10px 30px rgba(225, 29, 72, 0.08);
+    --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 12px 28px rgba(225, 29, 72, 0.12);
 }
 
-/* Global Typography & Background */
-html, body, [class*="css"] {
+/* Force Light Palette & Typography over Streamlit Dark Mode */
+html, body, .stApp, [class*="css"] {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
-    color: var(--text-main);
+    color: var(--text-main) !important;
 }
 
 .stApp {
-    background: var(--bg-gradient);
-    background-attachment: fixed;
+    background: var(--bg-gradient) !important;
+    background-attachment: fixed !important;
 }
 
-/* Hide default Streamlit top header bar & footer */
+/* Push content down slightly so Streamlit Cloud Share/Menu bar doesn't overlap banner */
+.block-container {
+    padding-top: 3.2rem !important;
+    padding-bottom: 2rem !important;
+}
+
 header[data-testid="stHeader"] {
-    background: transparent !important;
+    background: rgba(255, 255, 255, 0.6) !important;
+    backdrop-filter: blur(6px);
+}
+header[data-testid="stHeader"] * {
+    color: var(--text-main) !important;
 }
 footer {
     visibility: hidden;
 }
 
-/* Custom Hero Banner */
+/* Fix All Headings, Labels, Radio Options & Markdown Text Visibility */
+h1, h2, h3, h4, h5, h6,
+p, span, label,
+div[data-testid="stMarkdownContainer"] p,
+div[data-testid="stMarkdownContainer"] h1,
+div[data-testid="stMarkdownContainer"] h2,
+div[data-testid="stMarkdownContainer"] h3,
+div[data-testid="stWidgetLabel"] label,
+div[data-testid="stWidgetLabel"] p,
+div[role="radiogroup"] label p {
+    color: var(--text-main) !important;
+}
+
+/* Custom Hero Banner (Keep banner text white) */
 .hero-banner {
     background: linear-gradient(120deg, #e11d48 0%, #9f1239 100%);
     padding: 1.5rem 2rem;
     border-radius: 16px;
-    color: white;
     box-shadow: var(--shadow-md);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.75rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
     animation: slideDown 0.45s ease-out;
 }
 
 .hero-banner h1 {
-    margin: 0;
-    font-size: 1.65rem;
-    font-weight: 700;
+    margin: 0 !important;
+    font-size: 1.65rem !important;
+    font-weight: 700 !important;
     letter-spacing: -0.02em;
     color: #ffffff !important;
 }
 
 .hero-banner p {
-    margin: 0.25rem 0 0 0;
-    font-size: 0.9rem;
-    opacity: 0.9;
+    margin: 0.3rem 0 0 0 !important;
+    font-size: 0.92rem !important;
+    color: rgba(255, 255, 255, 0.92) !important;
 }
 
 .live-clock-pill {
@@ -65,56 +88,84 @@ footer {
     backdrop-filter: blur(8px);
     padding: 0.5rem 1rem;
     border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
-/* Glassmorphism Form Containers */
+/* Form Cards */
 div[data-testid="stForm"] {
-    background: var(--card-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 1.75rem;
-    box-shadow: var(--shadow-sm);
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px !important;
+    padding: 1.75rem !important;
+    box-shadow: var(--shadow-sm) !important;
     animation: fadeIn 0.4s ease-in-out;
+}
+
+/* Force Light Input Fields & Visible Typed Text */
+div[data-baseweb="input"] > div,
+div[data-baseweb="base-input"],
+div[data-baseweb="select"] > div {
+    background-color: #f8fafc !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    color: var(--text-main) !important;
+}
+
+div[data-baseweb="input"] input,
+div[data-baseweb="select"] div {
+    color: var(--text-main) !important;
+    -webkit-text-fill-color: var(--text-main) !important;
+    background-color: transparent !important;
+}
+
+div[data-baseweb="input"] input::placeholder {
+    color: #94a3b8 !important;
+    -webkit-text-fill-color: #94a3b8 !important;
+}
+
+div[data-baseweb="input"] > div:focus-within,
+div[data-baseweb="select"] > div:focus-within {
+    background-color: #ffffff !important;
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.15) !important;
+}
+
+/* Password Eye Icon */
+div[data-baseweb="input"] button svg {
+    fill: var(--text-muted) !important;
+}
+
+/* Primary & Submit Buttons (Target both button and inner <p> tag) */
+.stButton > button,
+div[data-testid="stFormSubmitButton"] > button {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%) !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 0.6rem 1.35rem !important;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25) !important;
+    transition: all 0.2s ease !important;
+}
+
+.stButton > button *,
+div[data-testid="stFormSubmitButton"] > button * {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+}
+
+.stButton > button:hover,
+div[data-testid="stFormSubmitButton"] > button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(225, 29, 72, 0.38) !important;
 }
 
 /* Metric Cards */
 div[data-testid="stMetric"] {
-    background: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-left: 4px solid var(--primary);
-    border-radius: 14px;
-    padding: 1rem 1.25rem;
-    box-shadow: var(--shadow-sm);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-div[data-testid="stMetric"]:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-md);
-}
-
-div[data-testid="stMetricLabel"] {
-    font-size: 0.82rem !important;
-    font-weight: 600 !important;
-    color: var(--text-muted) !important;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-div[data-testid="stMetricValue"] {
-    font-size: 1.55rem !important;
-    font-weight: 700 !important;
-    color: var(--text-main) !important;
-}
-
-/* Inputs & Selectboxes */
-div[data-baseweb="input"] > div,
-div[data-baseweb="select"] > div {
-    border-radius: 10px !important;
-    border-color: #cbd5e1 !important;
-    background-color: #ffffff !important;
-    transition: border-color
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--primary) !important;
+    border-radius: 14px !important;
+    padding: 1rem 1.25rem !important;
+    box-shadow:
