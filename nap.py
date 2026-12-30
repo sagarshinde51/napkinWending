@@ -143,7 +143,7 @@ elif st.session_state.role == "admin":
         "👥 Users Directory & Edit",
         "💰 Vending Payments"
     ])
-# TAB 1: HISTORY (RFID + UPI Dispensed Records)
+# TAB 1: HISTORY (Sorted strictly by Date)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
@@ -171,11 +171,9 @@ elif st.session_state.role == "admin":
 
             for v in vending_rows:
                 status_val = str(v.get("status", "")).strip()
-                # Check if payment_id or upi_id columns exist, otherwise fall back safely
                 pay_id = str(v.get("payment_id") or (status_val if status_val.startswith("pay_") else f"UPI-{v['id']}")).strip()
                 upi_id = str(v.get("upi_id") or v.get("vpa") or "").strip()
 
-                # Extract text before '@' from UPI ID for Name, or use Payment ID
                 if "@" in upi_id:
                     display_name = upi_id.split("@")[0]
                 else:
@@ -192,15 +190,26 @@ elif st.session_state.role == "admin":
 
             if combined_rows:
                 df = pd.DataFrame(combined_rows)
-                # Sort newest first by DateTime
-                df = df.sort_values(by="DateTime", ascending=False).reset_index(drop=True)
+
+                # Parse DateTime and strip time so sorting is strictly by Date only
+                df["_sort_date"] = pd.to_datetime(
+                    df["DateTime"],
+                    format="mixed",
+                    dayfirst=True,
+                    errors="coerce"
+                ).dt.normalize()
+
+                # Sort by calendar date (newest first), keeping row insertion order within the same date
+                df = df.sort_values(by="_sort_date", ascending=False, kind="mergesort").drop(columns=["_sort_date"]).reset_index(drop=True)
+
                 st.dataframe(df[["DateTime", "Name", "RFIDNo", "Mobile", "Source"]], use_container_width=True)
                 st.caption(f"Total entries: {len(df)} (RFID: {len(rfid_rows)} | Vending UPI: {len(vending_rows)})")
             else:
                 st.info("No history records found.")
         except Exception as err:
-            st.error(f"Database error: {err}")
-            # TAB 2: REGISTER USER
+            st.error(f"Database error: {err}")    
+
+    # TAB 2: REGISTER USER
     with tab2:
         st.subheader("Register New User")
 
