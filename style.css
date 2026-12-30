@@ -1,0 +1,120 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --primary: #e11d48;
+    --primary-hover: #be123c;
+    --secondary: #0d9488;
+    --bg-gradient: linear-gradient(135deg, #fff1f2 0%, #f8fafc 50%, #f0fdfa 100%);
+    --card-bg: rgba(255, 255, 255, 0.92);
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 10px 30px rgba(225, 29, 72, 0.08);
+}
+
+/* Global Typography & Background */
+html, body, [class*="css"] {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    color: var(--text-main);
+}
+
+.stApp {
+    background: var(--bg-gradient);
+    background-attachment: fixed;
+}
+
+/* Hide default Streamlit top header bar & footer */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+footer {
+    visibility: hidden;
+}
+
+/* Custom Hero Banner */
+.hero-banner {
+    background: linear-gradient(120deg, #e11d48 0%, #9f1239 100%);
+    padding: 1.5rem 2rem;
+    border-radius: 16px;
+    color: white;
+    box-shadow: var(--shadow-md);
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: slideDown 0.45s ease-out;
+}
+
+.hero-banner h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff !important;
+}
+
+.hero-banner p {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.live-clock-pill {
+    background: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* Glassmorphism Form Containers */
+div[data-testid="stForm"] {
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.75rem;
+    box-shadow: var(--shadow-sm);
+    animation: fadeIn 0.4s ease-in-out;
+}
+
+/* Metric Cards */
+div[data-testid="stMetric"] {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stMetric"]:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+
+div[data-testid="stMetricLabel"] {
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
+    color: var(--text-muted) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+div[data-testid="stMetricValue"] {
+    font-size: 1.55rem !important;
+    font-weight: 700 !important;
+    color: var(--text-main) !important;
+}
+
+/* Inputs & Selectboxes */
+div[data-baseweb="input"] > div,
+div[data-baseweb="select"] > div {
+    border-radius: 10px !important;
+    border-color: #cbd5e1 !important;
+    background-color: #ffffff !important;
+    transition: border-color
