@@ -414,22 +414,25 @@ elif st.session_state.role == "admin":
             conn.close()
 
             if payments:
-                df_pay = pd.DataFrame(payments)
-
                 filter_choice = st.selectbox(
-                    "Filter Records",
-                    ["All", "Pending / Not Dispensed", "Dispensed"]
+                    "Filter by Status",
+                    ["All", "Refunded", "Dispensed", "Payment ID"]
                 )
 
-                if filter_choice == "Dispensed":
+                if filter_choice == "Refunded":
+                    filtered_payments = [
+                        p for p in payments
+                        if str(p.get("status", "")).strip().upper() == "REFUNDED"
+                    ]
+                elif filter_choice == "Dispensed":
                     filtered_payments = [
                         p for p in payments
                         if str(p.get("status", "")).strip().upper() == "DISPENSED"
                     ]
-                elif filter_choice == "Pending / Not Dispensed":
+                elif filter_choice == "Payment ID":
                     filtered_payments = [
                         p for p in payments
-                        if str(p.get("status", "")).strip().upper() != "DISPENSED"
+                        if str(p.get("status", "")).strip().upper() not in ("DISPENSED", "REFUNDED", "", "0")
                     ]
                 else:
                     filtered_payments = payments
@@ -449,6 +452,7 @@ elif st.session_state.role == "admin":
                 for idx, row in enumerate(filtered_payments):
                     row_id = row["id"]
                     status_val = str(row["status"]).strip() if row["status"] is not None else ""
+                    status_upper = status_val.upper()
 
                     c1, c2, c3, c4 = st.columns([1, 3, 3, 2])
                     c1.write(row_id)
@@ -456,7 +460,7 @@ elif st.session_state.role == "admin":
                     c3.write(status_val)
 
                     with c4:
-                        if status_val.upper() != "DISPENSED" and status_val != "" and status_val != "0":
+                        if status_upper not in ("DISPENSED", "REFUNDED", "", "0"):
                             if st.button("Refund", key=f"refund_btn_{row_id}_{idx}"):
                                 refund_url = "https://aeprojecthub.in/vending/refund.php"
                                 try:
