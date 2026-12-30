@@ -143,8 +143,7 @@ elif st.session_state.role == "admin":
         "👥 Users Directory & Edit",
         "💰 Vending Payments"
     ])
-
-    # TAB 1: HISTORY
+# TAB 1: HISTORY (RFID + UPI Dispensed Records)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
@@ -154,21 +153,54 @@ elif st.session_state.role == "admin":
         try:
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
+
+            # 1. Fetch standard RFID dispense history
             cursor.execute("SELECT id, DateTime, Name, RFIDNo, Mobile FROM napkinHistory ORDER BY id DESC")
-            rows = cursor.fetchall()
+            rfid_rows = cursor.fetchall()
+            for r in rfid_rows:
+                r["Source"] = "RFID"
+
+            # 2. Fetch DISPENSED records from VendingPayment (Tab 5)
+            cursor.execute("SELECT * FROM VendingPayment WHERE UPPER(TRIM(status)) = 'DISPENSED' ORDER BY id DESC")
+            vending_rows = cursor.fetchall()
+
             cursor.close()
             conn.close()
 
-            if rows:
-                df = pd.DataFrame(rows)
-                st.dataframe(df, use_container_width=True)
-                st.caption(f"Total entries: {len(df)}")
+            combined_rows = list(rfid_rows)
+
+            for v in vending_rows:
+                status_val = str(v.get("status", "")).strip()
+                # Check if payment_id or upi_id columns exist, otherwise fall back safely
+                pay_id = str(v.get("payment_id") or (status_val if status_val.startswith("pay_") else f"UPI-{v['id']}")).strip()
+                upi_id = str(v.get("upi_id") or v.get("vpa") or "").strip()
+
+                # Extract text before '@' from UPI ID for Name, or use Payment ID
+                if "@" in upi_id:
+                    display_name = upi_id.split("@")[0]
+                else:
+                    display_name = pay_id
+
+                combined_rows.append({
+                    "id": v["id"],
+                    "DateTime": v.get("DateTime", ""),
+                    "Name": display_name,
+                    "RFIDNo": pay_id,
+                    "Mobile": upi_id if upi_id else "—",
+                    "Source": "UPI / Vending"
+                })
+
+            if combined_rows:
+                df = pd.DataFrame(combined_rows)
+                # Sort newest first by DateTime
+                df = df.sort_values(by="DateTime", ascending=False).reset_index(drop=True)
+                st.dataframe(df[["DateTime", "Name", "RFIDNo", "Mobile", "Source"]], use_container_width=True)
+                st.caption(f"Total entries: {len(df)} (RFID: {len(rfid_rows)} | Vending UPI: {len(vending_rows)})")
             else:
-                st.info("No history records found in `napkinHistory`.")
+                st.info("No history records found.")
         except Exception as err:
             st.error(f"Database error: {err}")
-
-    # TAB 2: REGISTER USER
+            # TAB 2: REGISTER USER
     with tab2:
         st.subheader("Register New User")
 
