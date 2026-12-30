@@ -396,8 +396,7 @@ elif st.session_state.role == "admin":
             except Exception as err:
                 st.error(f"Database error: {err}")
 
-  
-    # ---------------------------------------------------------
+# ---------------------------------------------------------
     # TAB 5: VENDING PAYMENTS & REFUNDS
     # ---------------------------------------------------------
     with tab5:
@@ -409,8 +408,7 @@ elif st.session_state.role == "admin":
         try:
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
-            # Replace 'payment_id' below if your column has a different name
-            cursor.execute("SELECT id, payment_id, DateTime, status FROM VendingPayment ORDER BY id DESC")
+            cursor.execute("SELECT id, DateTime, status FROM VendingPayment ORDER BY id DESC")
             payments = cursor.fetchall()
             cursor.close()
             conn.close()
@@ -418,11 +416,21 @@ elif st.session_state.role == "admin":
             if payments:
                 df_pay = pd.DataFrame(payments)
 
-                unique_statuses = ["All"] + sorted(df_pay["status"].dropna().unique().tolist())
-                selected_status = st.selectbox("Filter by Status", unique_statuses)
+                filter_choice = st.selectbox(
+                    "Filter Records",
+                    ["All", "Pending / Not Dispensed", "Dispensed"]
+                )
 
-                if selected_status != "All":
-                    filtered_payments = [p for p in payments if p["status"] == selected_status]
+                if filter_choice == "Dispensed":
+                    filtered_payments = [
+                        p for p in payments
+                        if str(p.get("status", "")).strip().upper() == "DISPENSED"
+                    ]
+                elif filter_choice == "Pending / Not Dispensed":
+                    filtered_payments = [
+                        p for p in payments
+                        if str(p.get("status", "")).strip().upper() != "DISPENSED"
+                    ]
                 else:
                     filtered_payments = payments
 
@@ -430,38 +438,35 @@ elif st.session_state.role == "admin":
                 st.write("---")
 
                 # Table Headers
-                h1, h2, h3, h4, h5 = st.columns([1, 3, 3, 2, 2])
+                h1, h2, h3, h4 = st.columns([1, 3, 3, 2])
                 h1.markdown("**ID**")
-                h2.markdown("**Razorpay Payment ID**")
-                h3.markdown("**Date & Time**")
-                h4.markdown("**Status**")
-                h5.markdown("**Action**")
+                h2.markdown("**Date & Time**")
+                h3.markdown("**Status / Payment ID**")
+                h4.markdown("**Action**")
                 st.divider()
 
                 # Table Rows with Conditional Refund Button
                 for idx, row in enumerate(filtered_payments):
                     row_id = row["id"]
-                    rzp_pay_id = str(row["payment_id"]).strip() if row.get("payment_id") else ""
                     status_val = str(row["status"]).strip() if row["status"] is not None else ""
 
-                    c1, c2, c3, c4, c5 = st.columns([1, 3, 3, 2, 2])
+                    c1, c2, c3, c4 = st.columns([1, 3, 3, 2])
                     c1.write(row_id)
-                    c2.write(rzp_pay_id or "N/A")
-                    c3.write(row["DateTime"])
-                    c4.write(status_val)
+                    c2.write(row["DateTime"])
+                    c3.write(status_val)
 
-                    with c5:
-                        if status_val.upper() != "DISPENSED" and rzp_pay_id.startswith("pay_"):
+                    with c4:
+                        if status_val.upper() != "DISPENSED" and status_val != "" and status_val != "0":
                             if st.button("Refund", key=f"refund_btn_{row_id}_{idx}"):
                                 refund_url = "https://aeprojecthub.in/vending/refund.php"
                                 try:
                                     resp = requests.get(
                                         refund_url,
-                                        params={"payment_id": rzp_pay_id},
+                                        params={"payment_id": status_val},
                                         timeout=15
                                     )
                                     if resp.status_code == 200:
-                                        st.success(f"Refund triggered for `{rzp_pay_id}`: {resp.text}")
+                                        st.success(f"Refund triggered for `{status_val}`: {resp.text}")
                                     else:
                                         st.error(f"Refund API returned HTTP {resp.status_code}: {resp.text}")
                                 except Exception as req_err:
