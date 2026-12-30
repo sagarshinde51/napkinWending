@@ -19,6 +19,43 @@ def get_db_connection():
         database="u263681140_students"
     )
 
+@st.cache_data(ttl=3600, show_spinner=False)
+    def fetch_razorpay_details(payment_id: str) -> dict:
+        if not payment_id or not payment_id.startswith("pay_"):
+            return {}
+        try:
+            resp = requests.get(
+                "https://aeprojecthub.in/vending/fetch_payment.php",
+                params={"payment_id": payment_id},
+                timeout=10
+            )
+            if resp.status_code == 200:
+                return resp.json()
+        except Exception:
+            pass
+        return {}
+
+    def extract_upi_id(payload) -> str:
+        """Recursively find a UPI VPA (string containing '@') in the API JSON response."""
+        if isinstance(payload, dict):
+            # Prioritize standard Razorpay VPA / UPI keys first
+            for key in ("vpa", "upi_id", "upi", "payer_account", "virtual_payment_address"):
+                val = payload.get(key)
+                if isinstance(val, str) and "@" in val:
+                    return val.strip()
+            # Otherwise search nested dicts/lists
+            for val in payload.values():
+                found = extract_upi_id(val)
+                if found:
+                    return found
+        elif isinstance(payload, list):
+            for item in payload:
+                found = extract_upi_id(item)
+                if found:
+                    return found
+        elif isinstance(payload, str) and "@" in payload and " " not in payload.strip():
+            return payload.strip()
+        return ""
 # Session State for Authentication
 if "role" not in st.session_state:
     st.session_state.role = None  # 'admin' or 'user'
@@ -143,25 +180,25 @@ elif st.session_state.role == "admin":
         "👥 Users Directory & Edit",
         "💰 Vending Payments"
     ])
-# TAB 1: HISTORY (RFID + UPI History from VendingPayment)
-# TAB 1: HISTORY (RFID + DISPENSED records from VendingPayment)
+# TAB 1: HISTORY (RFID + DISPENSED UPI Records via fetch_payment.php)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
         if st.button("🔄 Refresh History"):
+            st.cache_data.clear()
             st.rerun()
 
         try:
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # 1. Fetch RFID dispense history from napkinHistory
+            # 1. Fetch standard RFID dispense history
             cursor.execute("SELECT id, DateTime, Name, RFIDNo, Mobile FROM napkinHistory ORDER BY id DESC")
             rfid_rows = cursor.fetchall()
             for r in rfid_rows:
                 r["Source"] = "RFID"
 
-            # 2. Fetch DISPENSED records from VendingPayment using the new `payId` column
+            # 2. Fetch DISPENSED records from VendingPayment (Tab 5)
             cursor.execute("""
                 SELECT id, DateTime, status, payId 
                 FROM VendingPayment 
@@ -176,30 +213,28 @@ elif st.session_state.role == "admin":
             combined_rows = list(rfid_rows)
 
             for v in vending_rows:
-                pay_id_col = str(v.get("payId") or "").strip()
-                status_col = str(v.get("status") or "").strip()
+                pay_id_val = str(v.get("payId") or "").strip()
+                status_val = str(v.get("status") or "").strip()
 
-                # Clean default '0' value
-                if pay_id_col == "0":
-                    pay_id_col = ""
+                # Fallback if older rows stored pay_... in status instead of payId
+                if not pay_id_val or pay_id_val == "0":
+                    pay_id_val = status_val if status_val.startswith("pay_") else ""
 
-                # Check if payId stores a UPI ID (e.g. 9665278681@ybl) or a Razorpay ID (pay_...)
-                if "@" in pay_id_col:
-                    upi_id = pay_id_col
+                # Call fetch_payment.php to get the UPI ID for this payment_id
+                api_data = fetch_razorpay_details(pay_id_val)
+                upi_id = extract_upi_id(api_data)
+
+                # Extract text before '@' as Name (e.g., 9665278681@ybl -> 9665278681)
+                if "@" in upi_id:
                     display_name = upi_id.split("@")[0]
-                    payment_ref = status_col if status_col.startswith("pay_") else f"UPI-{v['id']}"
                 else:
-                    upi_id = ""
-                    payment_ref = pay_id_col if pay_id_col else (
-                        status_col if status_col.startswith("pay_") else f"UPI-{v['id']}"
-                    )
-                    display_name = payment_ref
+                    display_name = pay_id_val if pay_id_val else f"UPI-{v['id']}"
 
                 combined_rows.append({
                     "id": v["id"],
                     "DateTime": v.get("DateTime", ""),
                     "Name": display_name,
-                    "RFIDNo": payment_ref,
+                    "RFIDNo": pay_id_val if pay_id_val else f"UPI-{v['id']}",
                     "Mobile": upi_id if upi_id else "—",
                     "Source": "UPI / Vending"
                 })
