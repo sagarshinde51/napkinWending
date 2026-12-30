@@ -144,6 +144,7 @@ elif st.session_state.role == "admin":
         "💰 Vending Payments"
     ])
 # TAB 1: HISTORY (RFID + UPI History from VendingPayment)
+# TAB 1: HISTORY (RFID + DISPENSED records from VendingPayment)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
@@ -160,12 +161,11 @@ elif st.session_state.role == "admin":
             for r in rfid_rows:
                 r["Source"] = "RFID"
 
-            # 2. Fetch UPI history from VendingPayment (DISPENSED or UPI records)
+            # 2. Fetch DISPENSED records from VendingPayment using the new `payId` column
             cursor.execute("""
-                SELECT * FROM VendingPayment 
+                SELECT id, DateTime, status, payId 
+                FROM VendingPayment 
                 WHERE UPPER(TRIM(status)) = 'DISPENSED' 
-                   OR status LIKE '%@%' 
-                   OR status LIKE 'pay_%'
                 ORDER BY id DESC
             """)
             vending_rows = cursor.fetchall()
@@ -176,40 +176,30 @@ elif st.session_state.role == "admin":
             combined_rows = list(rfid_rows)
 
             for v in vending_rows:
-                # Detect UPI ID (any column containing '@', or explicit upi_id/vpa column)
-                upi_id = ""
-                for col in ("upi_id", "vpa", "UPI", "mobile", "Mobile"):
-                    if v.get(col) and "@" in str(v[col]):
-                        upi_id = str(v[col]).strip()
-                        break
-                if not upi_id:
-                    for val in v.values():
-                        if isinstance(val, str) and "@" in val:
-                            upi_id = val.strip()
-                            break
+                pay_id_col = str(v.get("payId") or "").strip()
+                status_col = str(v.get("status") or "").strip()
 
-                # Detect Payment ID (explicit column or any value starting with 'pay_')
-                pay_id = ""
-                for col in ("payment_id", "pay_id", "razorpay_payment_id"):
-                    if v.get(col):
-                        pay_id = str(v[col]).strip()
-                        break
-                if not pay_id:
-                    for val in v.values():
-                        if isinstance(val, str) and val.strip().startswith("pay_"):
-                            pay_id = val.strip()
-                            break
-                if not pay_id:
-                    pay_id = f"UPI-{v['id']}"
+                # Clean default '0' value
+                if pay_id_col == "0":
+                    pay_id_col = ""
 
-                # Name = part before '@' in UPI ID (e.g., 9665278681@ybl -> 9665278681), fallback to Payment ID
-                display_name = upi_id.split("@")[0] if "@" in upi_id else pay_id
+                # Check if payId stores a UPI ID (e.g. 9665278681@ybl) or a Razorpay ID (pay_...)
+                if "@" in pay_id_col:
+                    upi_id = pay_id_col
+                    display_name = upi_id.split("@")[0]
+                    payment_ref = status_col if status_col.startswith("pay_") else f"UPI-{v['id']}"
+                else:
+                    upi_id = ""
+                    payment_ref = pay_id_col if pay_id_col else (
+                        status_col if status_col.startswith("pay_") else f"UPI-{v['id']}"
+                    )
+                    display_name = payment_ref
 
                 combined_rows.append({
                     "id": v["id"],
                     "DateTime": v.get("DateTime", ""),
                     "Name": display_name,
-                    "RFIDNo": pay_id,
+                    "RFIDNo": payment_ref,
                     "Mobile": upi_id if upi_id else "—",
                     "Source": "UPI / Vending"
                 })
