@@ -10,6 +10,7 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # Database Connection Helper
 def get_db_connection():
     return mysql.connector.connect(
