@@ -1,6 +1,7 @@
 import streamlit as st
 import mysql.connector
 import pandas as pd
+import requests
 
 # Page Configuration
 st.set_page_config(
@@ -285,7 +286,6 @@ elif st.session_state.role == "admin":
         if st.button("🔄 Refresh Users List"):
             st.rerun()
 
-        # Display all users in NapkinUsers table
         try:
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
@@ -314,107 +314,4 @@ elif st.session_state.role == "admin":
 
                 if edit_search_type == "Mobile Number":
                     cursor.execute(
-                        "SELECT id, Name, RFIDNo, Mobile, Email, Balance, password FROM NapkinUsers WHERE Mobile = %s",
-                        (edit_search_query.strip(),)
-                    )
-                else:
-                    cursor.execute(
-                        "SELECT id, Name, RFIDNo, Mobile, Email, Balance, password FROM NapkinUsers WHERE RFIDNo = %s",
-                        (edit_search_query.strip(),)
-                    )
-                record = cursor.fetchone()
-                cursor.close()
-                conn.close()
-
-                if record:
-                    with st.form("edit_user_form"):
-                        col_e1, col_e2 = st.columns(2)
-                        with col_e1:
-                            new_name = st.text_input("Name", value=record["Name"])
-                            new_rfid = st.text_input("RFID Number", value=record["RFIDNo"])
-                            new_password = st.text_input("Password", value=record["password"] or "")
-                        with col_e2:
-                            new_mobile = st.text_input("Mobile Number", value=record["Mobile"])
-                            new_email = st.text_input("Email", value=record["Email"] or "")
-                            new_balance = st.text_input("Balance", value=record["Balance"])
-
-                        save_changes = st.form_submit_button("Update Information")
-
-                        if save_changes:
-                            if not new_name.strip() or not new_rfid.strip() or not new_mobile.strip():
-                                st.warning("Name, RFID Number, and Mobile Number cannot be blank.")
-                            else:
-                                try:
-                                    conn = get_db_connection()
-                                    cursor = conn.cursor(dictionary=True)
-                                    # Ensure unique RFID and Mobile on modification
-                                    cursor.execute(
-                                        "SELECT id FROM NapkinUsers WHERE (RFIDNo = %s OR Mobile = %s) AND id != %s",
-                                        (new_rfid.strip(), new_mobile.strip(), record["id"])
-                                    )
-                                    duplicate = cursor.fetchone()
-
-                                    if duplicate:
-                                        st.error("Another user already exists with this RFID Number or Mobile.")
-                                    else:
-                                        update_sql = """
-                                            UPDATE NapkinUsers 
-                                            SET Name = %s, RFIDNo = %s, Mobile = %s, Email = %s, Balance = %s, password = %s
-                                            WHERE id = %s
-                                        """
-                                        cursor.execute(update_sql, (
-                                            new_name.strip(),
-                                            new_rfid.strip(),
-                                            new_mobile.strip(),
-                                            new_email.strip(),
-                                            new_balance.strip(),
-                                            new_password.strip(),
-                                            record["id"]
-                                        ))
-                                        conn.commit()
-                                        st.success("User information updated successfully!")
-                                        cursor.close()
-                                        conn.close()
-                                        st.rerun()
-                                    cursor.close()
-                                    conn.close()
-                                except Exception as err:
-                                    st.error(f"Database error: {err}")
-                else:
-                    st.warning("No user found with the provided details.")
-            except Exception as err:
-                st.error(f"Database error: {err}")
-
-    # ---------------------------------------------------------
-    # TAB 5: VENDING PAYMENTS
-    # ---------------------------------------------------------
-    with tab5:
-        st.subheader("Vending Payment Logs")
-
-        if st.button("🔄 Refresh Payments"):
-            st.rerun()
-
-        try:
-            conn = get_db_connection()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT id, DateTime, status FROM VendingPayment ORDER BY id DESC")
-            payments = cursor.fetchall()
-            cursor.close()
-            conn.close()
-
-            if payments:
-                df_pay = pd.DataFrame(payments)
-
-                # Optional status filter
-                unique_statuses = ["All"] + sorted(df_pay["status"].dropna().unique().tolist())
-                selected_status = st.selectbox("Filter by Status", unique_statuses)
-
-                if selected_status != "All":
-                    df_pay = df_pay[df_pay["status"] == selected_status]
-
-                st.dataframe(df_pay, use_container_width=True)
-                st.caption(f"Total payment records shown: {len(df_pay)}")
-            else:
-                st.info("No records found in `VendingPayment`.")
-        except Exception as err:
-            st.error(f"Database error: {err}")
+                        "SELECT id, Name, RFIDNo, Mobile, Email
