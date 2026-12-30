@@ -1,4 +1,6 @@
+import os
 import streamlit as st
+import streamlit.components.v1 as components
 import mysql.connector
 import pandas as pd
 import requests
@@ -9,6 +11,38 @@ st.set_page_config(
     page_icon="🌸",
     layout="wide"
 )
+
+# -------------------------------------------------------------
+# EXTERNAL HTML / CSS / JS LOADER
+# -------------------------------------------------------------
+def load_external_assets():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    css_path = os.path.join(base_dir, "style.css")
+    js_path = os.path.join(base_dir, "script.js")
+
+    if os.path.exists(css_path):
+        with open(css_path, "r", encoding="utf-8") as f:
+            st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+
+    if os.path.exists(js_path):
+        with open(js_path, "r", encoding="utf-8") as f:
+            components.html(f"<script>{f.read()}</script>", height=0, width=0)
+
+def render_hero_header(subtitle: str):
+    st.markdown(
+        f"""
+        <div class="hero-banner">
+            <div>
+                <h1>🌸 Sanitary Napkin Dispensing & Disposing System</h1>
+                <p>{subtitle}</p>
+            </div>
+            <div class="live-clock-pill" id="live-system-clock">🟢 System Active</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+load_external_assets()
 
 # Database Connection Helper
 def get_db_connection():
@@ -38,12 +72,10 @@ def fetch_razorpay_details(payment_id: str) -> dict:
 def extract_upi_id(payload) -> str:
     """Recursively find a UPI VPA (string containing '@') in the API JSON response."""
     if isinstance(payload, dict):
-        # Prioritize standard Razorpay VPA / UPI keys first
         for key in ("vpa", "upi_id", "upi", "payer_account", "virtual_payment_address"):
             val = payload.get(key)
             if isinstance(val, str) and "@" in val:
                 return val.strip()
-        # Otherwise search nested dicts/lists
         for val in payload.values():
             found = extract_upi_id(val)
             if found:
@@ -56,6 +88,7 @@ def extract_upi_id(payload) -> str:
     elif isinstance(payload, str) and "@" in payload and " " not in payload.strip():
         return payload.strip()
     return ""
+
 # Session State for Authentication
 if "role" not in st.session_state:
     st.session_state.role = None  # 'admin' or 'user'
@@ -66,68 +99,71 @@ if "user_data" not in st.session_state:
 # LOGIN SECTION
 # -------------------------------------------------------------
 if st.session_state.role is None:
-    st.title("Sanitary Napkin Dispensing and Disposing System")
-    st.subheader("Login Portal")
+    render_hero_header("Smart IoT Hygiene Vending, UPI Payment & Safe Disposal Portal")
 
-    login_type = st.radio("Select Login Type", ["User Login", "Admin Login"], horizontal=True)
+    _, col_center, _ = st.columns([1, 1.6, 1])
+    with col_center:
+        st.markdown("### 🔐 Portal Authentication")
+        login_type = st.radio("Select Login Type", ["User Login", "Admin Login"], horizontal=True)
 
-    with st.form("login_form"):
-        if login_type == "Admin Login":
-            admin_user = st.text_input("Admin Username")
-            admin_pass = st.text_input("Admin Password", type="password")
-            btn_login = st.form_submit_button("Login as Admin")
+        with st.form("login_form"):
+            if login_type == "Admin Login":
+                admin_user = st.text_input("Admin Username", placeholder="Enter admin username")
+                admin_pass = st.text_input("Admin Password", type="password", placeholder="••••••••")
+                btn_login = st.form_submit_button("Login as Admin", use_container_width=True)
 
-            if btn_login:
-                if admin_user == "admin" and admin_pass == "admin":
-                    st.session_state.role = "admin"
-                    st.success("Admin login successful!")
-                    st.rerun()
-                else:
-                    st.error("Invalid admin credentials.")
+                if btn_login:
+                    if admin_user == "admin" and admin_pass == "admin":
+                        st.session_state.role = "admin"
+                        st.success("Admin login successful!")
+                        st.rerun()
+                    else:
+                        st.error("Invalid admin credentials.")
 
-        else:
-            identifier = st.text_input("RFID Number or Mobile Number")
-            user_pass = st.text_input("Password", type="password")
-            btn_login = st.form_submit_button("Login as User")
+            else:
+                identifier = st.text_input("RFID Number or Mobile Number", placeholder="e.g. 9876543210 or RFID tag")
+                user_pass = st.text_input("Password", type="password", placeholder="••••••••")
+                btn_login = st.form_submit_button("Login as User", use_container_width=True)
 
-            if btn_login:
-                if not identifier.strip() or not user_pass.strip():
-                    st.warning("Please enter your RFID/Mobile and Password.")
-                else:
-                    try:
-                        conn = get_db_connection()
-                        cursor = conn.cursor(dictionary=True)
-                        query = """
-                            SELECT id, Name, RFIDNo, Mobile, Email, Balance, password 
-                            FROM NapkinUsers 
-                            WHERE (RFIDNo = %s OR Mobile = %s) AND password = %s
-                            LIMIT 1
-                        """
-                        cursor.execute(query, (identifier.strip(), identifier.strip(), user_pass.strip()))
-                        matched_user = cursor.fetchone()
-                        cursor.close()
-                        conn.close()
+                if btn_login:
+                    if not identifier.strip() or not user_pass.strip():
+                        st.warning("Please enter your RFID/Mobile and Password.")
+                    else:
+                        try:
+                            conn = get_db_connection()
+                            cursor = conn.cursor(dictionary=True)
+                            query = """
+                                SELECT id, Name, RFIDNo, Mobile, Email, Balance, password 
+                                FROM NapkinUsers 
+                                WHERE (RFIDNo = %s OR Mobile = %s) AND password = %s
+                                LIMIT 1
+                            """
+                            cursor.execute(query, (identifier.strip(), identifier.strip(), user_pass.strip()))
+                            matched_user = cursor.fetchone()
+                            cursor.close()
+                            conn.close()
 
-                        if matched_user:
-                            st.session_state.role = "user"
-                            st.session_state.user_data = matched_user
-                            st.success(f"Welcome, {matched_user['Name']}!")
-                            st.rerun()
-                        else:
-                            st.error("Invalid RFID/Mobile number or password.")
-                    except Exception as err:
-                        st.error(f"Database error: {err}")
+                            if matched_user:
+                                st.session_state.role = "user"
+                                st.session_state.user_data = matched_user
+                                st.success(f"Welcome, {matched_user['Name']}!")
+                                st.rerun()
+                            else:
+                                st.error("Invalid RFID/Mobile number or password.")
+                        except Exception as err:
+                            st.error(f"Database error: {err}")
 
     st.stop()
 
 # -------------------------------------------------------------
 # HEADER & LOGOUT
 # -------------------------------------------------------------
-col_title, col_logout = st.columns([5, 1])
-with col_title:
-    st.title("Sanitary Napkin Dispensing and Disposing System")
+role_label = "Administrator Control Panel" if st.session_state.role == "admin" else "User Self-Service Dashboard"
+render_hero_header(role_label)
+
+_, col_logout = st.columns([6, 1])
 with col_logout:
-    if st.button("Logout"):
+    if st.button("🚪 Logout", use_container_width=True):
         st.session_state.role = None
         st.session_state.user_data = None
         st.rerun()
@@ -137,8 +173,8 @@ with col_logout:
 # -------------------------------------------------------------
 if st.session_state.role == "user":
     u = st.session_state.user_data
-    st.subheader(f"Welcome, {u['Name']}")
-    
+    st.subheader(f"👋 Welcome, {u['Name']}")
+
     col_u1, col_u2, col_u3, col_u4 = st.columns(4)
     col_u1.metric("Name", u["Name"])
     col_u2.metric("RFID Number", u["RFIDNo"])
@@ -146,7 +182,7 @@ if st.session_state.role == "user":
     col_u4.metric("Current Balance", f"₹ {u['Balance']}")
 
     st.write("---")
-    st.subheader("Your Dispense & Disposal History")
+    st.subheader("📜 Your Dispense & Disposal History")
 
     try:
         conn = get_db_connection()
@@ -174,13 +210,14 @@ if st.session_state.role == "user":
 # -------------------------------------------------------------
 elif st.session_state.role == "admin":
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "📜 Dispense History", 
-        "➕ Register New User", 
-        "💳 Update Balance", 
+        "📜 Dispense History",
+        "➕ Register New User",
+        "💳 Update Balance",
         "👥 Users Directory & Edit",
         "💰 Vending Payments"
     ])
-# TAB 1: HISTORY (RFID + DISPENSED UPI Records via fetch_payment.php)
+
+    # TAB 1: HISTORY (RFID + DISPENSED UPI Records via fetch_payment.php)
     with tab1:
         st.subheader("All Dispense & Disposal History")
 
@@ -192,13 +229,11 @@ elif st.session_state.role == "admin":
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # 1. Fetch standard RFID dispense history
             cursor.execute("SELECT id, DateTime, Name, RFIDNo, Mobile FROM napkinHistory ORDER BY id DESC")
             rfid_rows = cursor.fetchall()
             for r in rfid_rows:
                 r["Source"] = "RFID"
 
-            # 2. Fetch DISPENSED records from VendingPayment (Tab 5)
             cursor.execute("""
                 SELECT id, DateTime, status, payId 
                 FROM VendingPayment 
@@ -216,15 +251,12 @@ elif st.session_state.role == "admin":
                 pay_id_val = str(v.get("payId") or "").strip()
                 status_val = str(v.get("status") or "").strip()
 
-                # Fallback if older rows stored pay_... in status instead of payId
                 if not pay_id_val or pay_id_val == "0":
                     pay_id_val = status_val if status_val.startswith("pay_") else ""
 
-                # Call fetch_payment.php to get the UPI ID for this payment_id
                 api_data = fetch_razorpay_details(pay_id_val)
                 upi_id = extract_upi_id(api_data)
 
-                # Extract text before '@' as Name (e.g., 9665278681@ybl -> 9665278681)
                 if "@" in upi_id:
                     display_name = upi_id.split("@")[0]
                 else:
@@ -240,9 +272,13 @@ elif st.session_state.role == "admin":
                 })
 
             if combined_rows:
-                df = pd.DataFrame(combined_rows)
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Total Dispenses", len(combined_rows))
+                m2.metric("RFID Dispenses", len(rfid_rows))
+                m3.metric("UPI Vending Dispenses", len(vending_rows))
+                st.write("")
 
-                # Sort strictly by Date only (newest date first)
+                df = pd.DataFrame(combined_rows)
                 df["_sort_date"] = pd.to_datetime(
                     df["DateTime"],
                     format="mixed",
@@ -257,11 +293,11 @@ elif st.session_state.role == "admin":
                 )
 
                 st.dataframe(df[["DateTime", "Name", "RFIDNo", "Mobile", "Source"]], use_container_width=True)
-                st.caption(f"Total entries: {len(df)} (RFID: {len(rfid_rows)} | Vending UPI: {len(vending_rows)})")
             else:
                 st.info("No history records found.")
         except Exception as err:
             st.error(f"Database error: {err}")
+
     # TAB 2: REGISTER USER
     with tab2:
         st.subheader("Register New User")
@@ -275,7 +311,7 @@ elif st.session_state.role == "admin":
             with col_u2:
                 mobile = st.text_input("Mobile Number")
                 email = st.text_input("Email (Optional)")
-                balance = st.number_input("Initial Balance", min_value=0, value=100, step=10)
+                balance = st.number_input("Initial Balance (₹)", min_value=0, value=100, step=10)
 
             submit_user = st.form_submit_button("Save User")
 
@@ -344,11 +380,11 @@ elif st.session_state.role == "admin":
                     col_i1.metric("Name", user["Name"])
                     col_i2.metric("RFID", user["RFIDNo"])
                     col_i3.metric("Mobile", user["Mobile"])
-                    col_i4.metric("Current Balance", user["Balance"])
+                    col_i4.metric("Current Balance", f"₹ {user['Balance']}")
 
                     st.write("---")
                     update_mode = st.radio("Balance Action", ["Add to Current Balance", "Set Direct Balance"], horizontal=True)
-                    amount = st.number_input("Amount", min_value=1, value=50, step=10)
+                    amount = st.number_input("Amount (₹)", min_value=1, value=50, step=10)
 
                     if st.button("Update Balance"):
                         try:
@@ -363,7 +399,7 @@ elif st.session_state.role == "admin":
                             (str(new_bal), user["id"])
                         )
                         conn.commit()
-                        st.success(f"Balance updated successfully! New Balance: {new_bal}")
+                        st.success(f"Balance updated successfully! New Balance: ₹ {new_bal}")
                         cursor.close()
                         conn.close()
                         st.rerun()
@@ -374,9 +410,7 @@ elif st.session_state.role == "admin":
             except Exception as err:
                 st.error(f"Database error: {err}")
 
-    # ---------------------------------------------------------
     # TAB 4: USERS DIRECTORY & UPDATE USER INFORMATION
-    # ---------------------------------------------------------
     with tab4:
         st.subheader("Users Directory")
 
@@ -490,9 +524,7 @@ elif st.session_state.role == "admin":
             except Exception as err:
                 st.error(f"Database error: {err}")
 
-# ---------------------------------------------------------
     # TAB 5: VENDING PAYMENTS & REFUNDS
-    # ---------------------------------------------------------
     with tab5:
         st.subheader("Vending Payment Logs")
 
@@ -534,7 +566,6 @@ elif st.session_state.role == "admin":
                 st.caption(f"Total payment records shown: {len(filtered_payments)}")
                 st.write("---")
 
-                # Table Headers
                 h1, h2, h3, h4 = st.columns([1, 3, 3, 2])
                 h1.markdown("**ID**")
                 h2.markdown("**Date & Time**")
@@ -542,7 +573,6 @@ elif st.session_state.role == "admin":
                 h4.markdown("**Action**")
                 st.divider()
 
-                # Table Rows with Conditional Refund Button
                 for idx, row in enumerate(filtered_payments):
                     row_id = row["id"]
                     status_val = str(row["status"]).strip() if row["status"] is not None else ""
@@ -551,7 +581,14 @@ elif st.session_state.role == "admin":
                     c1, c2, c3, c4 = st.columns([1, 3, 3, 2])
                     c1.write(row_id)
                     c2.write(row["DateTime"])
-                    c3.write(status_val)
+
+                    # Color-coded HTML Status Badge
+                    if status_upper == "DISPENSED":
+                        c3.markdown('<span class="status-badge badge-dispensed">● DISPENSED</span>', unsafe_allow_html=True)
+                    elif status_upper == "REFUNDED":
+                        c3.markdown('<span class="status-badge badge-refunded">● REFUNDED</span>', unsafe_allow_html=True)
+                    else:
+                        c3.markdown(f'<span class="status-badge badge-pending">{status_val or "—"}</span>', unsafe_allow_html=True)
 
                     with c4:
                         if status_upper not in ("DISPENSED", "REFUNDED", "", "0"):
